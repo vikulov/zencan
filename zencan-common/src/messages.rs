@@ -342,33 +342,34 @@ impl From<Heartbeat> for CanMessage {
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct SyncObject {
-    count: u8,
+    count: Option<u8>,
 }
 
 impl SyncObject {
     /// Create a new SyncObjectd
     pub fn new(count: u8) -> Self {
-        Self { count }
+        Self { count: Some(count) }
     }
 }
 
 impl Default for SyncObject {
     fn default() -> Self {
-        Self { count: 1 }
+        Self { count: None }
     }
 }
 
 impl From<SyncObject> for CanMessage {
     fn from(value: SyncObject) -> Self {
-        CanMessage::new(SYNC_ID, &[value.count])
+        let data: &[u8] = if let Some(c) = value.count {&[c]} else {&[]};
+        CanMessage::new(SYNC_ID, data)
     }
 }
 
 impl From<CanMessage> for SyncObject {
     fn from(msg: CanMessage) -> Self {
         if msg.id() == SYNC_ID {
-            let count = msg.data()[0];
-            Self { count }
+
+            Self { count: if msg.dlc == 0 { None } else { Some(msg.data()[0])} }
         } else {
             panic!("Invalid message ID for SyncObject");
         }

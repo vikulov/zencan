@@ -11,6 +11,14 @@ use zencan_common::{
 
 use crate::node_configuration::PdoConfig;
 
+use async_stream::stream;
+
+use async_stream::try_stream;
+use futures_core::stream::Stream;
+
+use futures_util::pin_mut;
+use futures_util::stream::StreamExt;
+
 const DEFAULT_RESPONSE_TIMEOUT: u64 = 100;
 
 /// A wrapper around the AbortCode enum to allow for unknown values
@@ -96,7 +104,7 @@ type Result<T> = std::result::Result<T, SdoClientError>;
 
 /// Convenience macro for expecting a particular variant of a response and erroring on abort of
 /// unexpected variant
-macro_rules! match_response  {
+macro_rules! match_response {
     ($resp: ident, $expecting: literal, $($match:pat => $code : expr),*) => {
                 match $resp {
                     $($match => $code),*
@@ -209,7 +217,7 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
                     last_segment,
                     &data[n * 7..n * 7 + segment_size],
                 )
-                    .to_can_message(self.req_cob_id);
+                .to_can_message(self.req_cob_id);
                 self.sender
                     .send(seg_msg)
                     .await
@@ -339,7 +347,7 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
                     sub,
                     size: data.len() as u32,
                 }
-                    .to_can_message(self.req_cob_id),
+                .to_can_message(self.req_cob_id),
             )
             .await
             .map_err(|_| SocketSendFailedSnafu {}.build())?;
@@ -519,7 +527,13 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
     /// Alias for `download_u16`
     ///
     /// This is a convenience function to allow for a more intuitive API
-    pub async fn write_u16_timeout(&mut self, index: u16, sub: u8, data: u16, timeout: u64) -> Result<()> {
+    pub async fn write_u16_timeout(
+        &mut self,
+        index: u16,
+        sub: u8,
+        data: u16,
+        timeout: u64,
+    ) -> Result<()> {
         self.download_u16_timeout(index, sub, data, timeout).await
     }
 
@@ -530,7 +544,13 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
     }
 
     /// Write to a u16 object on the SDO server with a timeout arg
-    pub async fn download_u8_timeout(&mut self, index: u16, sub: u8, data: u8, timeout: u64) -> Result<()> {
+    pub async fn download_u8_timeout(
+        &mut self,
+        index: u16,
+        sub: u8,
+        data: u8,
+        timeout: u64,
+    ) -> Result<()> {
         let data = data.to_le_bytes();
         self.download_timeout(index, sub, &data, timeout).await
     }
@@ -549,7 +569,13 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
     }
 
     /// Write to an i32 object on the SDO server with a timeout arg
-    pub async fn download_i32_timeout(&mut self, index: u16, sub: u8, data: i32, timeout: u64) -> Result<()> {
+    pub async fn download_i32_timeout(
+        &mut self,
+        index: u16,
+        sub: u8,
+        data: i32,
+        timeout: u64,
+    ) -> Result<()> {
         let data = data.to_le_bytes();
         self.download_timeout(index, sub, &data, timeout).await
     }
@@ -564,7 +590,13 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
     /// Alias for `download_i32`
     ///
     /// This is a convenience function to allow for a more intuitive API
-    pub async fn write_i32_timeout(&mut self, index: u16, sub: u8, data: i32, timeout: u64) -> Result<()> {
+    pub async fn write_i32_timeout(
+        &mut self,
+        index: u16,
+        sub: u8,
+        data: i32,
+        timeout: u64,
+    ) -> Result<()> {
         self.download_i32_timeout(index, sub, data, timeout).await
     }
 
@@ -575,7 +607,13 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
     }
 
     /// Write to an i16 object on the SDO server with a timeout arg
-    pub async fn download_i16_timeout(&mut self, index: u16, sub: u8, data: i16, timeout: u64) -> Result<()> {
+    pub async fn download_i16_timeout(
+        &mut self,
+        index: u16,
+        sub: u8,
+        data: i16,
+        timeout: u64,
+    ) -> Result<()> {
         let data = data.to_le_bytes();
         self.download_timeout(index, sub, &data, timeout).await
     }
@@ -590,7 +628,13 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
     /// Alias for `download_i16`
     ///
     /// This is a convenience function to allow for a more intuitive API
-    pub async fn write_i16_timeout(&mut self, index: u16, sub: u8, data: i16, timeout: u64) -> Result<()> {
+    pub async fn write_i16_timeout(
+        &mut self,
+        index: u16,
+        sub: u8,
+        data: i16,
+        timeout: u64,
+    ) -> Result<()> {
         self.download_i16_timeout(index, sub, data, timeout).await
     }
 
@@ -601,7 +645,13 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
     }
 
     /// Write to an i8 object on the SDO server with a timeout arg
-    pub async fn download_i8_timeout(&mut self, index: u16, sub: u8, data: i8, timeout: u64) -> Result<()> {
+    pub async fn download_i8_timeout(
+        &mut self,
+        index: u16,
+        sub: u8,
+        data: i8,
+        timeout: u64,
+    ) -> Result<()> {
         let data = data.to_le_bytes();
         self.download_timeout(index, sub, &data, timeout).await
     }
@@ -616,7 +666,13 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
     /// Alias for `download_i8`
     ///
     /// This is a convenience function to allow for a more intuitive API
-    pub async fn write_i8_timeout(&mut self, index: u16, sub: u8, data: i8, timeout: u64) -> Result<()> {
+    pub async fn write_i8_timeout(
+        &mut self,
+        index: u16,
+        sub: u8,
+        data: i8,
+        timeout: u64,
+    ) -> Result<()> {
         self.download_i8_timeout(index, sub, data, timeout).await
     }
 
@@ -627,7 +683,12 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
     }
 
     /// Read a string from the SDO server with a timeout arg
-    pub async fn upload_utf8_timeout(&mut self, index: u16, sub: u8, timeout: u64) -> Result<String> {
+    pub async fn upload_utf8_timeout(
+        &mut self,
+        index: u16,
+        sub: u8,
+        timeout: u64,
+    ) -> Result<String> {
         let data = self.upload_timeout(index, sub, timeout).await?;
         Ok(String::from_utf8_lossy(&data).into())
     }
@@ -845,7 +906,12 @@ impl<S: AsyncCanSender, R: AsyncCanReceiver> SdoClient<S, R> {
     /// Read an object as a visible string
     ///
     /// It will be read and assumed to contain valid UTF8 characters
-    pub async fn read_visible_string_timeout(&mut self, index: u16, sub: u8, timeout: u64) -> Result<String> {
+    pub async fn read_visible_string_timeout(
+        &mut self,
+        index: u16,
+        sub: u8,
+        timeout: u64,
+    ) -> Result<String> {
         let bytes = self.upload_timeout(index, sub, timeout).await?;
         Ok(String::from_utf8_lossy(&bytes).into())
     }
